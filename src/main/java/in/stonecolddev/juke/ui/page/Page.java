@@ -9,6 +9,7 @@ import lombok.experimental.Accessors;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+@Deprecated
 @Data
 @Builder(toBuilder = true)
 @NoArgsConstructor

@@ -1,0 +1,6 @@
+    {% extends 'fragments/layout' %}
+    {% import "macros/tree" %}
+    {% block body %}
+    <h1>Pages</h1>
+    {{ renderTree(pages) }}
+    {% endblock %}

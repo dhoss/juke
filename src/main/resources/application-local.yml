@@ -2,11 +2,9 @@ spring:
   config:
     activate:
       on-profile: local
-  pebble:
-    cache: false
   devtools:
     restart:
-      additional-paths: file:src/main/resources/static/css/
+      additional-paths: file:src/main/resources/static/css/, file:src/main/resources/templates/
   application:
     name: juke
   datasource:
@@ -17,12 +15,13 @@ spring:
       pool-name: juke-pool
       username: juke
       password: juke
+  flyway:
+    enabled: false
+pebble:
+  cache: false
 logging:
   level:
     in.stonecolddev: DEBUG
     org.springframework.jdbc.core: TRACE
     org.springframework.web.filter.CommonsRequestLoggingFilter: DEBUG
     org.springframework.security: DEBUG
-# TODO: figure out how to disable flyway migrations on build globally
-flyway:
-  enabled: false

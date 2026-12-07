@@ -69,14 +69,9 @@ public class PageController {
   // TODO: pagination
   @GetMapping("/pages")
   public ModelAndView listTreePages() {
-    // ModelAndView mv = new ModelAndView("pages/list-pages");
-    // mv.addAllObjects(Map.of("pages", treeStorageService.listTrees()));
-
-    // return mv;
-
     return View.builder()
         .name("pages/list-pages")
-        .templateData(Map.of("pages", treeStorage.listTrees()))
+        .templateData(Map.of("pages", pageService.listPages()))
         .toView();
   }
 

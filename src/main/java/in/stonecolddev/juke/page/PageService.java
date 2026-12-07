@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -36,7 +37,7 @@ public class PageService extends TreeStorage<PageRecord> {
   }
 
   public PageDTO frontPage() {
-    return findBySlugAndMap(
+    return findBySlugAndMapToDto(
         namedParameterJdbcTemplate.queryForObject(
             jooq.select(field("slug"))
                 .from(table("page_trees"))
@@ -50,7 +51,14 @@ public class PageService extends TreeStorage<PageRecord> {
             (rs, _) -> rs.getString("slug")));
   }
 
-  private PageDTO findBySlugAndMap(String slug) {
+  // TODO: pagination for listPages()
+  public List<PageDTO> listPages() {
+    return listTrees().stream()
+        .map(pr -> pageRecordToDTO((PageRecord)pr))
+        .toList();
+  }
+
+  private PageDTO findBySlugAndMapToDto(String slug) {
 
     return pageRecordToDTO(
         (PageRecord) find(slug)

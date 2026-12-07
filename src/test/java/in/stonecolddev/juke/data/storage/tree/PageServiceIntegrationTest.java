@@ -1,5 +1,7 @@
 package in.stonecolddev.juke.data.storage.tree;
 
+import in.stonecolddev.juke.page.PageDTO;
+import in.stonecolddev.juke.page.PageDTOBuilder;
 import in.stonecolddev.juke.page.PageRecord;
 import in.stonecolddev.juke.page.PageService;
 import in.stonecolddev.juke.util.AbstractDatabaseTest;
@@ -15,6 +17,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static in.stonecolddev.juke.data.storage.tree.TreeFixtures.*;
 import static in.stonecolddev.juke.util.Fixtures.Database.startDatabase;
@@ -25,10 +29,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @SpringBootTest
 @ActiveProfiles("it-test")
 @Tag("it-test")
-public class TreeStorageIntegrationTest extends AbstractDatabaseTest {
+public class PageServiceIntegrationTest extends AbstractDatabaseTest {
 
   @Autowired
-  private PageService treeStorage;
+  private PageService pageService;
 
   @BeforeAll
   public static void beforeAll() {
@@ -44,13 +48,13 @@ public class TreeStorageIntegrationTest extends AbstractDatabaseTest {
   public void find() {
 
     assertEquals(
-        Optional.of(fullTree), treeStorage.find(fullTree.slug()));
+        Optional.of(fullTree), pageService.find(fullTree.slug()));
 
     PageRecord firstChild = findChild(fullTree.children());
-    assertEquals(Optional.of(firstChild), treeStorage.find(firstChild.slug()));
+    assertEquals(Optional.of(firstChild), pageService.find(firstChild.slug()));
 
     PageRecord subChild = findChild(firstChild.children());
-    assertEquals(Optional.of(subChild), treeStorage.find(subChild.slug()));
+    assertEquals(Optional.of(subChild), pageService.find(subChild.slug()));
   }
 
   private PageRecord findChild(Set<TreeRecord> children) {
@@ -60,28 +64,50 @@ public class TreeStorageIntegrationTest extends AbstractDatabaseTest {
         .orElseThrow(() -> new RuntimeException("Can't find a child in PageRecord set"));
   }
 
-  // TODO: implement test for listTrees
   @Test
   public void listTrees() {
+    assertEquals(
+        Stream.of(fullTree)
+            .map(this::pageRecordToDTO)
+            .toList(),
+        pageService.listPages());
+  }
+
+  private PageDTO pageRecordToDTO(PageRecord pr) {
+
+    return PageDTOBuilder.builder()
+        .approved(pr.approved())
+        .author(pr.author())
+        .body(pr.body())
+        .children(
+            pr.children()
+                .stream()
+                .map(c -> pageRecordToDTO((PageRecord) c))
+                .collect(Collectors.toSet()))
+        .createdOn(pr.createdOn())
+        .publishedOn(pr.publishedOn())
+        .title(pr.title())
+        .slug(pr.slug())
+        .build();
   }
 
   @Test
   public void create() {
     // TODO: test creating a full tree with children, children-children
     PageRecord newTree = newTreeRoot();
-    assertEquals(newTree, treeStorage.create(newTree));
+    assertEquals(newTree, pageService.create(newTree));
   }
 
   @Test
   public void addChild() {
     PageRecord newTree = newTreeRoot();
-    newTree = (PageRecord) treeStorage.create(newTree);
+    newTree = (PageRecord) pageService.create(newTree);
 
     PageRecord childNode = newChild(newTree);
 
     // TODO: add test in create() to create tree with children
     assertEquals(
         childNode,
-        treeStorage.addChild(newTree, childNode));
+        pageService.addChild(newTree, childNode));
   }
 }

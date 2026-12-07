@@ -7,6 +7,8 @@ import com.google.common.collect.MapDifference;
 import com.google.common.collect.Maps;
 import in.stonecolddev.juke.page.Query;
 import lombok.extern.slf4j.Slf4j;
+import org.jooq.DSLContext;
+import org.jooq.conf.ParamType;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -19,11 +21,15 @@ import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
 import static in.stonecolddev.juke.data.storage.tree.DatabaseTree.findRootId;
+import static org.jooq.impl.DSL.*;
+import static org.jooq.impl.SQLDataType.*;
 
 @Slf4j
 public abstract class TreeStorage<T extends TreeRecord> {
 
   // TODO: CLEANUP
+
+  private final DSLContext jooq;
 
   private final NamedParameterJdbcTemplate jdbcTemplate;
 
@@ -45,10 +51,12 @@ public abstract class TreeStorage<T extends TreeRecord> {
   private final TransactionTemplate transactionTemplate;
 
   public TreeStorage(
+      DSLContext jooq,
       NamedParameterJdbcTemplate jdbcTemplate,
       TreeResultSet<T> treeResultSet,
       TransactionTemplate transactionTemplate
   ) {
+    this.jooq = jooq;
     this.jdbcTemplate = jdbcTemplate;
     this.transactionTemplate = transactionTemplate;
     this.treeResultSet = treeResultSet;
@@ -297,61 +305,118 @@ public abstract class TreeStorage<T extends TreeRecord> {
 
   // TODO: pagination
   // TODO: grab whatever we can out of the cache
-  public List<TreeRecord> listTrees() {
+  protected List<TreeRecord> listTrees() {
 
+    var cte = name("tree")
+        .as(
+            select(
+                field(name("t", "id"), INTEGER),
+                field(name("t", "parent_id"), INTEGER),
+                field(name("t", "approved"), BOOLEAN),
+                field(name("t", "is_front_page"), BOOLEAN),
+                field(name("t", "created_on"), TIMESTAMP),
+                field(name("t", "author_id"), INTEGER),
+                field(name("t", "published_on"), TIMESTAMP),
+                field(name("t", "title"), VARCHAR),
+                field(name("t", "body"), VARCHAR),
+                field(name("t", "slug"), VARCHAR),
+                array(field(name("t", "id"), INTEGER)).as("path"),
+                inline(1).as("depth")
+            )
+                .from(table("page_trees").as("t"))
+                .where(field("parent_id").isNull())
+                .unionAll(
+                    select(
+                        field(name("t", "id"), INTEGER),
+                        field(name("t", "parent_id"), INTEGER),
+                        field(name("t", "approved"), BOOLEAN),
+                        field(name("t", "is_front_page"), BOOLEAN),
+                        field(name("t", "created_on"), TIMESTAMP),
+                        field(name("t", "author_id"), INTEGER),
+                        field(name("t", "published_on"), TIMESTAMP),
+                        field(name("t", "title"), VARCHAR),
+                        field(name("t", "body"), VARCHAR),
+                        field(name("t", "slug"), VARCHAR),
+                        arrayAppend(field(name("tree", "path"), INTEGER.getArrayType()), field(name("t", "id"), INTEGER)),
+                        field(name("tree", "depth"), INTEGER).add(1).as("depth")
+                    )
+                        .from(table("page_trees").as("t"))
+                        .join(table(name("tree")))
+                        .on(field(name("t", "parent_id"), INTEGER)
+                            .eq(field(name("tree", "id"), INTEGER)))
+                )
+        );
     return jdbcTemplate.query(
-        Query.builder()
-            .withRecursive(
-                "tree",
-                Query.builder()
-                    .select(
-                        "t.id",
-                        "t.parent_id",
-                        "t.approved",
-                        "t.created_on",
-                        "t.author_id",
-                        "t.published_on",
-                        "t.title",
-                        "t.body",
-                        "t.slug",
-                        "array[id] as path",
-                        "1 as depth"
-                    )
-                    .from("page_trees t")
-                    .where("t.parent_id is null"),
-                Query.builder()
-                    .select(
-                        "t.id",
-                        "t.parent_id",
-                        "t.approved",
-                        "t.created_on",
-                        "t.author_id",
-                        "t.published_on",
-                        "t.title",
-                        "t.body",
-                        "t.slug",
-                        "tree.path || t.id",
-                        "tree.depth +1 as depth"
-                    )
-                    .from("page_trees t")
-                    .join("tree on t.parent_id = tree.id"),
-                Query.builder()
-                    .select(
-                        "id",
-                        "parent_id",
-                        "approved",
-                        "created_on",
-                        "author_id",
-                        "published_on",
-                        "title",
-                        "body",
-                        "slug",
-                        "path",
-                        "depth"
-                    )
-                    .from("tree")
-                    .orderBy("path"))
-            .compiled(),
+        jooq.withRecursive(cte)
+            .select(
+                field("id"),
+                field("parent_id"),
+                field("approved"),
+                field("is_front_page"),
+                field("created_on"),
+                field("author_id"),
+                field("published_on"),
+                field("title"),
+                field("body"),
+                field("slug"),
+                field("path"),
+                field("depth")
+            )
+            .from(cte)
+            .orderBy(field(name("path")))
+            .getSQL(ParamType.INLINED), // TODO: create small wrapper for calling getSQL(ParamType.INLINED) for every query generated
+        // Query.builder()
+        //     .withRecursive(
+        //         "tree",
+        //         Query.builder()
+        //             .select(
+        //                 "t.id",
+        //                 "t.parent_id",
+        //                 "t.approved",
+        //                 "t.created_on",
+        //                 "t.author_id",
+        //                 "t.published_on",
+        //                 "t.title",
+        //                 "t.body",
+        //                 "t.slug",
+        //                 "array[id] as path",
+        //                 "1 as depth"
+        //             )
+        //             .from("page_trees t")
+        //             .where("t.parent_id is null"),
+        //         Query.builder()
+        //             .select(
+        //                 "t.id",
+        //                 "t.parent_id",
+        //                 "t.approved",
+        //                 "t.created_on",
+        //                 "t.author_id",
+        //                 "t.published_on",
+        //                 "t.title",
+        //                 "t.body",
+        //                 "t.slug",
+        //                 "tree.path || t.id",
+        //                 "tree.depth +1 as depth"
+        //             )
+        //             .from("page_trees t")
+        //             .join("tree on t.parent_id = tree.id"),
+        //         Query.builder()
+        //             .select(
+        //                 "id",
+        //                 "parent_id",
+        //                 "approved",
+        //                 "created_on",
+        //                 "author_id",
+        //                 "published_on",
+        //                 "title",
+        //                 "body",
+        //                 "slug",
+        //                 "path",
+        //                 "depth"
+        //             )
+        //             .from("tree")
+        //             .orderBy("path"))
+        //     .compiled(),
         treeResultSet.resultSetExtractorList()
     );
   }

@@ -26,12 +26,12 @@ public class PageService extends TreeStorage<PageRecord> {
   private final DSLContext jooq;
 
   public PageService(
+      DSLContext jooq,
       NamedParameterJdbcTemplate namedParameterJdbcTemplate,
       TreeResultSet<PageRecord> treeResultSet,
-      TransactionTemplate transactionTemplate,
-      DSLContext jooq
+      TransactionTemplate transactionTemplate
   ) {
-    super(namedParameterJdbcTemplate, treeResultSet, transactionTemplate);
+    super(jooq, namedParameterJdbcTemplate, treeResultSet, transactionTemplate);
     this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
     this.jooq = jooq;
   }
@@ -54,7 +54,7 @@ public class PageService extends TreeStorage<PageRecord> {
   // TODO: pagination for listPages()
   public List<PageDTO> listPages() {
     return listTrees().stream()
-        .map(pr -> pageRecordToDTO((PageRecord)pr))
+        .map(pr -> pageRecordToDTO((PageRecord) pr))
         .toList();
   }
 

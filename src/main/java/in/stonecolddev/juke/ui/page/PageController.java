@@ -77,17 +77,6 @@ public class PageController {
 
   @GetMapping("/admin/pages/new")
   public ModelAndView newPage() {
-    // TODO: clean up
-    //ModelAndView mv = new ModelAndView("admin/pages/new");
-
-    //mv.addAllObjects(
-    // Map.of(
-    //     "page", new CreateOrEditPageForm(),
-    //     "action", "/admin/pages/create"
-    // )
-    //);
-
-    //return mv;
 
     return View.builder()
         .name("admin/pages/new")
@@ -207,7 +196,7 @@ public class PageController {
     // TODO: pages listing should allow pagination
     ModelAndView mv = new ModelAndView("admin/pages/list");
 
-    mv.addObject("pages", treeStorage.listTrees());
+    mv.addObject("pages", pageService.listPages());
 
     return mv;
   }
